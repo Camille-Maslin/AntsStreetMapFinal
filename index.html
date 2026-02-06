@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Algorithme de Fourmi - OpenStreetMap</title>
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+        
+        #sidebar {
+            width: 350px;
+            background: #f5f5f5;
+            padding: 20px;
+            overflow-y: auto;
+            border-right: 2px solid #ddd;
+        }
+        
+        #sidebar h1 {
+            color: #2c3e50;
+            margin-bottom: 20px;
+            font-size: 24px;
+        }
+        
+        .input-group {
+            margin-bottom: 15px;
+        }
+        
+        .input-group label {
+            display: block;
+            margin-bottom: 5px;
+            color: #555;
+            font-weight: 500;
+        }
+        
+        .input-group input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: background 0.3s;
+        }
+        
+        .btn-primary {
+            background: #3498db;
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            background: #2980b9;
+        }
+        
+        .btn-success {
+            background: #27ae60;
+            color: white;
+            width: 100%;
+            margin-top: 10px;
+        }
+        
+        .btn-success:hover {
+            background: #229954;
+        }
+        
+        .btn-danger {
+            background: #e74c3c;
+            color: white;
+            padding: 5px 10px;
+            font-size: 12px;
+        }
+        
+        .btn-danger:hover {
+            background: #c0392b;
+        }
+        
+        #address-list {
+            margin-top: 20px;
+        }
+        
+        .address-item {
+            background: white;
+            padding: 10px;
+            margin-bottom: 8px;
+            border-radius: 4px;
+            border-left: 3px solid #3498db;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .address-item span {
+            flex: 1;
+            font-size: 13px;
+        }
+        
+        #map {
+            flex: 1;
+            height: 100vh;
+        }
+        
+        .parameters {
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 2px solid #ddd;
+        }
+        
+        .parameters h3 {
+            color: #2c3e50;
+            margin-bottom: 15px;
+            font-size: 18px;
+        }
+        
+        .param-group {
+            margin-bottom: 12px;
+        }
+        
+        .param-group label {
+            display: block;
+            margin-bottom: 5px;
+            color: #555;
+            font-size: 13px;
+        }
+        
+        .param-group input {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+            color: #3498db;
+        }
+        
+        .loading.active {
+            display: block;
+        }
+        
+        .results {
+            margin-top: 20px;
+            padding: 15px;
+            background: white;
+            border-radius: 4px;
+            display: none;
+        }
+        
+        .results.active {
+            display: block;
+        }
+        
+        .results h3 {
+            color: #27ae60;
+            margin-bottom: 10px;
+        }
+        
+        .results p {
+            color: #555;
+            margin: 5px 0;
+        }
+        
+        #evolution-chart {
+            margin-top: 15px;
+            height: 200px;
+            background: white;
+            border-radius: 4px;
+            padding: 10px;
+        }
+        
+        .legend {
+            display: flex;
+            gap: 15px;
+            margin-top: 10px;
+            font-size: 12px;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        
+        .legend-color {
+            width: 15px;
+            height: 15px;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body>
+    <div id="sidebar">
+        <h1>🐜 Algorithme de Fourmi</h1>
+        
+        <div class="input-group">
+            <label for="address-input">Ajouter une adresse :</label>
+            <input type="text" id="address-input" placeholder="Ex: Paris, France">
+            <button class="btn btn-primary" onclick="addAddress()">Ajouter</button>
+        </div>
+        
+        <div id="address-list"></div>
+        
+        <div class="parameters">
+            <h3>Paramètres de l'algorithme</h3>
+            
+            <div class="param-group">
+                <label>Nombre de fourmis :</label>
+                <input type="number" id="n-ants" value="20" min="5" max="50">
+            </div>
+            
+            <div class="param-group">
+                <label>Nombre d'itérations :</label>
+                <input type="number" id="n-iterations" value="100" min="10" max="500">
+            </div>
+            
+            <div class="param-group">
+                <label>Alpha (poids phéromone) :</label>
+                <input type="number" id="alpha" value="1.0" min="0.1" max="5" step="0.1">
+            </div>
+            
+            <div class="param-group">
+                <label>Beta (poids distance) :</label>
+                <input type="number" id="beta" value="2.0" min="0.1" max="5" step="0.1">
+            </div>
+            
+            <div class="param-group">
+                <label>Évaporation :</label>
+                <input type="number" id="evaporation" value="0.5" min="0.1" max="0.9" step="0.1">
+            </div>
+            
+            <button class="btn btn-success" onclick="solve()">🚀 Résoudre</button>
+        </div>
+        
+        <div class="loading" id="loading">
+            <p>Calcul en cours...</p>
+        </div>
+        
+        <div class="results" id="results">
+            <h3>Résultats</h3>
+            <p><strong>Distance optimale :</strong> <span id="distance"></span></p>
+            <p><strong>Nombre de points :</strong> <span id="n-points"></span></p>
+            
+            <div class="param-group" style="margin-top: 15px;">
+                <label>Itération : <span id="current-iteration">0</span> / <span id="total-iterations">0</span></label>
+                <input type="range" id="iteration-slider" min="0" value="0" step="1" style="width: 100%;">
+            </div>
+            
+            <div style="margin-top: 10px;">
+                <button class="btn btn-primary" onclick="playEvolution()" id="play-btn" style="width: 48%; margin-right: 2%;">▶️ Jouer</button>
+                <button class="btn btn-primary" onclick="showFinal()" style="width: 48%;">🏁 Final</button>
+            </div>
+            
+            <div id="evolution-chart"></div>
+        </div>
+    </div>
+    
+    <div id="map"></div>
+    
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <script>
+        // Variables globales
+        let map;
+        let addresses = [];
+        let markers = [];
+        let routeLayer = null;
+        let optimalRouteLayer = null;
+        let pheromoneLayers = [];
+        let evolutionChart = null;
+        let evolutionData = null;
+        let currentIteration = 0;
+        let isPlaying = false;
+        let playInterval = null;
+        
+        // Initialisation de la carte
+        map = L.map('map').setView([46.5, 2.5], 6);
+        
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors'
+        }).addTo(map);
+        
+        // Fonction pour ajouter une adresse
+        async function addAddress() {
+            const input = document.getElementById('address-input');
+            const address = input.value.trim();
+            
+            if (!address) {
+                alert('Veuillez entrer une adresse');
+                return;
+            }
+            
+            if (addresses.includes(address)) {
+                alert('Cette adresse est déjà dans la liste');
+                return;
+            }
+            
+            // Géocoder l'adresse
+            try {
+                const response = await fetch('http://localhost:5000/geocode', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ address: address })
+                });
+                
+                if (!response.ok) {
+                    throw new Error('Adresse non trouvée');
+                }
+                
+                const data = await response.json();
+                
+                // Ajouter à la liste
+                addresses.push(address);
+                updateAddressList();
+                
+                // Ajouter un marqueur sur la carte
+                const marker = L.marker([data.lat, data.lon])
+                    .addTo(map)
+                    .bindPopup(`<b>${address}</b><br>${data.display_name}`);
+                
+                markers.push({
+                    address: address,
+                    marker: marker,
+                    lat: data.lat,
+                    lon: data.lon
+                });
+                
+                // Ajuster la vue
+                if (markers.length === 1) {
+                    map.setView([data.lat, data.lon], 10);
+                } else {
+                    const group = new L.LatLngBounds(markers.map(m => [m.lat, m.lon]));
+                    map.fitBounds(group);
+                }
+                
+                input.value = '';
+            } catch (error) {
+                alert('Erreur lors du géocodage : ' + error.message);
+            }
+        }
+        
+        // Mettre à jour la liste des adresses
+        function updateAddressList() {
+            const list = document.getElementById('address-list');
+            list.innerHTML = '';
+            
+            addresses.forEach((addr, index) => {
+                const item = document.createElement('div');
+                item.className = 'address-item';
+                item.innerHTML = `
+                    <span>${index + 1}. ${addr}</span>
+                    <button class="btn btn-danger" onclick="removeAddress(${index})">Supprimer</button>
+                `;
+                list.appendChild(item);
+            });
+        }
+        
+        // Supprimer une adresse
+        function removeAddress(index) {
+            const address = addresses[index];
+            addresses.splice(index, 1);
+            
+            // Supprimer le marqueur
+            const markerIndex = markers.findIndex(m => m.address === address);
+            if (markerIndex !== -1) {
+                map.removeLayer(markers[markerIndex].marker);
+                markers.splice(markerIndex, 1);
+            }
+            
+            updateAddressList();
+            
+            // Supprimer toutes les routes
+            clearAllLayers();
+            if (routeLayer) {
+                map.removeLayer(routeLayer);
+                routeLayer = null;
+            }
+        }
+        
+        // Résoudre le problème
+        async function solve() {
+            if (addresses.length < 2) {
+                alert('Veuillez ajouter au moins 2 adresses');
+                return;
+            }
+            
+            const loading = document.getElementById('loading');
+            const results = document.getElementById('results');
+            
+            loading.classList.add('active');
+            results.classList.remove('active');
+            
+            // Récupérer les paramètres
+            const params = {
+                n_ants: parseInt(document.getElementById('n-ants').value),
+                n_iterations: parseInt(document.getElementById('n-iterations').value),
+                alpha: parseFloat(document.getElementById('alpha').value),
+                beta: parseFloat(document.getElementById('beta').value),
+                evaporation: parseFloat(document.getElementById('evaporation').value)
+            };
+            
+            try {
+                const response = await fetch('http://localhost:5000/solve', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        addresses: addresses,
+                        parameters: params
+                    })
+                });
+                
+                if (!response.ok) {
+                    throw new Error('Erreur lors du calcul');
+                }
+                
+                const data = await response.json();
+                
+                // Stocker les données d'évolution
+                evolutionData = data;
+                
+                // Afficher les résultats
+                document.getElementById('distance').textContent = 
+                    data.distance_km.toFixed(2) + ' km';
+                document.getElementById('n-points').textContent = addresses.length;
+                
+                // Configurer le slider
+                const totalIterations = data.history.length;
+                document.getElementById('total-iterations').textContent = totalIterations;
+                const slider = document.getElementById('iteration-slider');
+                slider.max = totalIterations - 1;
+                slider.value = totalIterations - 1;
+                currentIteration = totalIterations - 1;
+                
+                // Afficher l'état final par défaut
+                showIteration(totalIterations - 1, data);
+                
+                // Utiliser la géométrie complète pour le chemin final
+                if (data.route_geometry && data.route_geometry.length > 0) {
+                    // Le chemin optimal final est déjà dans route_geometry
+                }
+                
+                // Afficher le graphique d'évolution
+                showEvolution(data.history);
+                
+                loading.classList.remove('active');
+                results.classList.add('active');
+                
+            } catch (error) {
+                alert('Erreur : ' + error.message);
+                loading.classList.remove('active');
+            }
+        }
+        
+        // Afficher une itération spécifique
+        function showIteration(iterationIndex, data) {
+            // Nettoyer les anciennes couches
+            clearAllLayers();
+            
+            if (!data || !data.history || iterationIndex < 0 || iterationIndex >= data.history.length) {
+                return;
+            }
+            
+            const iteration = data.history[iterationIndex];
+            document.getElementById('current-iteration').textContent = iteration.iteration;
+            
+            // Dessiner les phéromones
+            if (iteration.pheromone_edges) {
+                drawPheromones(iteration.pheromone_edges, data.route_geometries);
+            }
+            
+            // Dessiner le chemin optimal (en couleur différente)
+            if (iteration.path && iteration.path.length > 0) {
+                // Utiliser la géométrie complète seulement pour la dernière itération
+                const useFullGeometry = (iterationIndex === data.history.length - 1) && data.route_geometry;
+                drawOptimalRoute(iteration.path, useFullGeometry ? data.route_geometry : null, data.route_geometries);
+            }
+            
+            // Mettre à jour les numéros sur les marqueurs
+            updateMarkerNumbers(iteration.path);
+        }
+        
+        // Dessiner les phéromones avec épaisseur/opacité variables
+        function drawPheromones(pheromoneEdges, routeGeometries) {
+            pheromoneLayers = [];
+            
+            // Trouver les valeurs min/max pour la normalisation
+            const pheromoneValues = pheromoneEdges.map(e => e.pheromone);
+            const minPheromone = Math.min(...pheromoneValues);
+            const maxPheromone = Math.max(...pheromoneValues);
+            const range = maxPheromone - minPheromone || 1;
+            
+            pheromoneEdges.forEach(edge => {
+                // Normaliser le niveau de phéromone (0-1)
+                const normalizedPheromone = range > 0 
+                    ? (edge.pheromone - minPheromone) / range 
+                    : 0.5;
+                
+                // Calculer l'épaisseur (1-8 pixels) et l'opacité (0.1-0.6)
+                const weight = 1 + normalizedPheromone * 7;
+                const opacity = 0.1 + normalizedPheromone * 0.5;
+                
+                // Obtenir la géométrie de la route
+                let geometry = edge.geometry;
+                if (!geometry && routeGeometries) {
+                    const key = `${edge.from}-${edge.to}`;
+                    const reverseKey = `${edge.to}-${edge.from}`;
+                    geometry = routeGeometries[key] || routeGeometries[reverseKey];
+                }
+                
+                if (geometry && geometry.length > 0) {
+                    const polyline = L.polyline(geometry, {
+                        color: '#3498db',  // Bleu pour les phéromones
+                        weight: weight,
+                        opacity: opacity,
+                        smoothFactor: 1.0
+                    }).addTo(map);
+                    
+                    pheromoneLayers.push(polyline);
+                }
+            });
+        }
+        
+        // Dessiner le chemin optimal dans une couleur différente
+        function drawOptimalRoute(path, routeGeometry, routeGeometries) {
+            // Supprimer l'ancienne route optimale
+            if (optimalRouteLayer) {
+                map.removeLayer(optimalRouteLayer);
+            }
+            
+            // Construire la géométrie complète
+            let fullGeometry = [];
+            
+            if (routeGeometry && routeGeometry.length > 0) {
+                // Utiliser la géométrie complète si disponible (pour le chemin final)
+                fullGeometry = routeGeometry;
+            } else if (path && path.length > 1) {
+                // Construire à partir des segments individuels pour les itérations intermédiaires
+                for (let i = 0; i < path.length - 1; i++) {
+                    const fromPoint = path[i];
+                    const toPoint = path[i + 1];
+                    
+                    // Trouver les indices correspondants dans les marqueurs
+                    const fromMarker = markers.find(m => 
+                        Math.abs(m.lat - fromPoint.lat) < 0.0001 && 
+                        Math.abs(m.lon - fromPoint.lon) < 0.0001
+                    );
+                    const toMarker = markers.find(m => 
+                        Math.abs(m.lat - toPoint.lat) < 0.0001 && 
+                        Math.abs(m.lon - toPoint.lon) < 0.0001
+                    );
+                    
+                    if (fromMarker && toMarker) {
+                        const fromIdx = markers.indexOf(fromMarker);
+                        const toIdx = markers.indexOf(toMarker);
+                        const key = `${fromIdx}-${toIdx}`;
+                        const reverseKey = `${toIdx}-${fromIdx}`;
+                        
+                        let segmentGeometry = routeGeometries?.[key] || routeGeometries?.[reverseKey];
+                        if (segmentGeometry) {
+                            if (i === 0) {
+                                fullGeometry = [...segmentGeometry];
+                            } else {
+                                fullGeometry.push(...segmentGeometry.slice(1));
+                            }
+                        } else {
+                            // Fallback : ligne droite
+                            fullGeometry.push([fromPoint.lat, fromPoint.lon]);
+                            fullGeometry.push([toPoint.lat, toPoint.lon]);
+                        }
+                    } else {
+                        // Fallback : ligne droite
+                        fullGeometry.push([fromPoint.lat, fromPoint.lon]);
+                        fullGeometry.push([toPoint.lat, toPoint.lon]);
+                    }
+                }
+            }
+            
+            if (fullGeometry.length > 0) {
+                optimalRouteLayer = L.polyline(fullGeometry, {
+                    color: '#e74c3c',  // Rouge pour le chemin optimal
+                    weight: 5,
+                    opacity: 0.9,
+                    smoothFactor: 1.0
+                }).addTo(map);
+                
+                // Ajuster la vue si c'est la première fois
+                if (pheromoneLayers.length === 0) {
+                    map.fitBounds(optimalRouteLayer.getBounds());
+                }
+            }
+        }
+        
+        // Mettre à jour les numéros sur les marqueurs
+        function updateMarkerNumbers(path) {
+            if (!path) return;
+            
+            markers.forEach((m) => {
+                const pathIndex = path.findIndex(p => 
+                    Math.abs(p.lat - m.lat) < 0.0001 && 
+                    Math.abs(p.lon - m.lon) < 0.0001
+                );
+                if (pathIndex !== -1) {
+                    m.marker.setIcon(
+                        L.divIcon({
+                            className: 'custom-marker',
+                            html: `<div style="background: #e74c3c; color: white; border-radius: 50%; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; font-weight: bold; border: 2px solid white;">${pathIndex + 1}</div>`,
+                            iconSize: [30, 30]
+                        })
+                    );
+                }
+            });
+        }
+        
+        // Nettoyer toutes les couches
+        function clearAllLayers() {
+            // Supprimer les phéromones
+            pheromoneLayers.forEach(layer => {
+                map.removeLayer(layer);
+            });
+            pheromoneLayers = [];
+            
+            // Supprimer la route optimale
+            if (optimalRouteLayer) {
+                map.removeLayer(optimalRouteLayer);
+                optimalRouteLayer = null;
+            }
+        }
+        
+        // Contrôle du slider
+        document.getElementById('iteration-slider').addEventListener('input', function(e) {
+            if (!isPlaying && evolutionData) {
+                currentIteration = parseInt(e.target.value);
+                showIteration(currentIteration, evolutionData);
+            }
+        });
+        
+        // Jouer l'évolution
+        function playEvolution() {
+            if (!evolutionData) return;
+            
+            const btn = document.getElementById('play-btn');
+            
+            if (isPlaying) {
+                // Arrêter
+                isPlaying = false;
+                if (playInterval) {
+                    clearInterval(playInterval);
+                    playInterval = null;
+                }
+                btn.textContent = '▶️ Jouer';
+            } else {
+                // Démarrer
+                isPlaying = true;
+                btn.textContent = '⏸️ Pause';
+                
+                currentIteration = 0;
+                const slider = document.getElementById('iteration-slider');
+                slider.value = currentIteration;
+                
+                playInterval = setInterval(() => {
+                    if (currentIteration < evolutionData.history.length - 1) {
+                        currentIteration++;
+                        slider.value = currentIteration;
+                        showIteration(currentIteration, evolutionData);
+                    } else {
+                        // Arrêter à la fin
+                        playEvolution();
+                    }
+                }, 300); // 300ms par itération
+            }
+        }
+        
+        // Afficher l'état final
+        function showFinal() {
+            if (!evolutionData) return;
+            
+            if (isPlaying) {
+                playEvolution(); // Arrêter l'animation
+            }
+            
+            const finalIteration = evolutionData.history.length - 1;
+            currentIteration = finalIteration;
+            document.getElementById('iteration-slider').value = finalIteration;
+            showIteration(finalIteration, evolutionData);
+        }
+        
+        // Afficher l'évolution de l'algorithme
+        function showEvolution(history) {
+            const ctx = document.getElementById('evolution-chart');
+            ctx.innerHTML = '<canvas id="chart"></canvas>';
+            const canvas = document.getElementById('chart');
+            
+            const labels = history.map(h => h.iteration);
+            const bestDistances = history.map(h => h.best_distance / 1000); // en km
+            const avgDistances = history.map(h => h.average_distance / 1000); // en km
+            
+            if (evolutionChart) {
+                evolutionChart.destroy();
+            }
+            
+            evolutionChart = new Chart(canvas, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Meilleure distance (km)',
+                        data: bestDistances,
+                        borderColor: '#27ae60',
+                        backgroundColor: 'rgba(39, 174, 96, 0.1)',
+                        tension: 0.4
+                    }, {
+                        label: 'Distance moyenne (km)',
+                        data: avgDistances,
+                        borderColor: '#3498db',
+                        backgroundColor: 'rgba(52, 152, 219, 0.1)',
+                        tension: 0.4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: false,
+                            title: {
+                                display: true,
+                                text: 'Distance (km)'
+                            }
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Itération'
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: 'top'
+                        }
+                    }
+                }
+            });
+        }
+        
+        // Permettre d'ajouter une adresse avec Enter
+        document.getElementById('address-input').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                addAddress();
+            }
+        });
+    </script>
+</body>
+</html>
